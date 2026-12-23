@@ -42,12 +42,18 @@ jobs:
         with:
           gradle-version: current
 
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug -Pglasmio.source=true
+      - name: Assemble release APK
+        run: gradle :app:assembleRelease -Pglasmio.source=true
+
+      - name: Sign release APK with debug key
+        run: |
+          keytool -genkeypair -v -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          unsigned=$(ls app/build/outputs/apk/release/*-unsigned.apk | head -1)
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks /tmp/debug.keystore --ks-pass pass:android --key-pass pass:android --out app/build/outputs/apk/release/MeiloX-release.apk "$unsigned"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: MeiloX-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: MeiloX-release-apk
+          path: app/build/outputs/apk/release/MeiloX-release.apk
           if-no-files-found: error
