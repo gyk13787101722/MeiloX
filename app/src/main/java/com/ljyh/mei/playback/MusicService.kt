@@ -1767,8 +1767,25 @@ class MusicService : MediaLibraryService(),
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiping the app out of Recents means fully exit: pause first so
+        // the persisted snapshot records playWhenReady=false and playback
+        // does not auto-resume on next launch, save state, drop the
+        // foreground notification, and stop the other foreground service
+        // (song recognition) too. stopSelf() then lets onDestroy release
+        // the session/player; the delayed killProcess guarantees no
+        // cached process or bound-service residue is left in the
+        // background. The snapshot is already on disk before the kill.
+        if (::player.isInitialized) {
+            player.pause()
+        }
         persistPlaybackSnapshotBlocking()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopService(Intent(this, com.ljyh.mei.recognition.SongRecognitionService::class.java))
+        stopSelf()
         super.onTaskRemoved(rootIntent)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 500)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
